@@ -7,9 +7,9 @@
 //    public keys (JWKS) published by the client app.
 // ---------------------------------------------------------------
 import { NextFunction, Request, Response } from "express";
-// NOTE: "jose" is an ES-module-only package, so we load it with a
-// dynamic import() inside the function below. A normal top import
-// crashes on Vercel with ERR_REQUIRE_ESM.
+// NOTE: jose is pinned to v5 in package.json because v6 is
+// ES-module-only and crashes this CommonJS server on Vercel.
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Role, TokenUser } from "../types";
 import { getAllUsers } from "../utils/store";
 
@@ -23,11 +23,10 @@ declare global {
   }
 }
 
-let jwks: unknown = null;
+let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
-async function getJwks() {
+function getJwks() {
   if (!jwks) {
-    const { createRemoteJWKSet } = await import("jose");
     const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
     jwks = createRemoteJWKSet(new URL(`${clientUrl}/api/auth/jwks`));
   }
@@ -43,9 +42,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
-    const { jwtVerify } = await import("jose");
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { payload } = await jwtVerify(token, (await getJwks()) as any);
+    const { payload } = await jwtVerify(token, getJwks());
     req.user = {
       id: String(payload.sub || ""),
       name: String(payload.name || ""),
@@ -71,7 +68,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       // Token claims are enough if the lookup fails
     }
     return next();
-  } catch {
+  } catch (error) {
+    // Log the real reason in Vercel runtime logs (never sent to the client)
+    console.error("JWT verify failed:", error);
     return res.status(401).json({ message: "Invalid or expired token. Please login again." });
   }
 }
