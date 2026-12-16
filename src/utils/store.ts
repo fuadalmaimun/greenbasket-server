@@ -34,10 +34,21 @@ export function newId(): string {
 // so we do not check again on every request.
 const seedTried = new Set<string>();
 
+// MongoDB may return dates as Date objects while our types use
+// ISO strings. Convert them back so sorting code always works.
+function normalize(docs: Doc[]): Doc[] {
+  for (const doc of docs) {
+    for (const key of Object.keys(doc)) {
+      if (doc[key] instanceof Date) doc[key] = doc[key].toISOString();
+    }
+  }
+  return docs;
+}
+
 export async function getAll<T>(collection: string): Promise<T[]> {
   const db = await getDb();
   if (!db) return structuredClone(memory[collection] || []) as T[];
-  const docs = await db.collection(collection).find({}).toArray();
+  const docs = normalize(await db.collection(collection).find({}).toArray());
   // First run with a real database: if a collection is still empty,
   // copy the demo seed data into MongoDB once, so products, orders
   // and dashboard stats are real saved data, not just memory.
@@ -48,11 +59,11 @@ export async function getAll<T>(collection: string): Promise<T[]> {
         .collection(collection)
         .insertMany(structuredClone(memory[collection]) as Doc[], { ordered: false });
       console.log(`Seeded empty collection: ${collection}`);
-      return (await db.collection(collection).find({}).toArray()) as T[];
+      return normalize(await db.collection(collection).find({}).toArray()) as T[];
     } catch {
       // Another instance may have seeded at the same time.
       // Duplicate ids are fine; just read what is there now.
-      const again = await db.collection(collection).find({}).toArray();
+      const again = normalize(await db.collection(collection).find({}).toArray());
       if (again.length) return again as T[];
       return structuredClone(memory[collection]) as T[];
     }
