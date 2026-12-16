@@ -45,6 +45,10 @@ router.get("/products", async (req, res) => {
   else if (sort === "name") products.sort((a, b) => a.name.localeCompare(b.name));
   else products.sort((a, b) => b.createdAt.localeCompare(a.createdAt)); // newest
 
+  // In-stock products first (stable sort keeps the chosen order inside each group),
+  // so the shop never opens with an out-of-stock item.
+  products.sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0));
+
   const total = products.length;
   const start = (page - 1) * limit;
   res.json({

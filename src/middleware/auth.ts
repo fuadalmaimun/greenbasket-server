@@ -9,6 +9,7 @@
 import { NextFunction, Request, Response } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Role, TokenUser } from "../types";
+import { getAllUsers } from "../utils/store";
 
 // Add `user` to the Express request type
 declare global {
@@ -49,6 +50,21 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       storeId: payload.storeId ? String(payload.storeId) : undefined,
       storeName: payload.storeName ? String(payload.storeName) : undefined,
     };
+    // If the admin changed this user's role/status after the token was
+    // issued, the saved user record wins over the old token claims.
+    try {
+      const saved = (await getAllUsers()).find(
+        (u) => u.email.toLowerCase() === req.user!.email.toLowerCase()
+      );
+      if (saved) {
+        req.user.role = saved.role;
+        req.user.status = saved.status;
+        req.user.storeId = saved.storeId || req.user.storeId;
+        req.user.storeName = saved.storeName || req.user.storeName;
+      }
+    } catch {
+      // Token claims are enough if the lookup fails
+    }
     return next();
   } catch {
     return res.status(401).json({ message: "Invalid or expired token. Please login again." });
