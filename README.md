@@ -3,14 +3,14 @@
 Backend API for **GreenBasket – Smart Grocery Marketplace & Delivery System**
 (Assignment 10, Category 07).
 
-**Live URL:** _add the Vercel server URL here after deployment_
+**Live URL:** https://greenbasket-server-programing-hero1.vercel.app
 
 ## Project Links
 
 - Client repository: https://github.com/fuadalmaimun/greenbasket-client
 - Server repository: https://github.com/fuadalmaimun/greenbasket-server
-- Live client: _add the Vercel client URL here after deployment_
-- Live server: _add the Vercel server URL here after deployment_
+- Live client: https://greenbasket-client-programing-hero1.vercel.app
+- Live server: https://greenbasket-server-programing-hero1.vercel.app
 
 ## Demo Accounts
 

@@ -7,7 +7,9 @@
 //    public keys (JWKS) published by the client app.
 // ---------------------------------------------------------------
 import { NextFunction, Request, Response } from "express";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+// NOTE: "jose" is an ES-module-only package, so we load it with a
+// dynamic import() inside the function below. A normal top import
+// crashes on Vercel with ERR_REQUIRE_ESM.
 import { Role, TokenUser } from "../types";
 import { getAllUsers } from "../utils/store";
 
@@ -21,10 +23,11 @@ declare global {
   }
 }
 
-let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+let jwks: unknown = null;
 
-function getJwks() {
+async function getJwks() {
   if (!jwks) {
+    const { createRemoteJWKSet } = await import("jose");
     const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
     jwks = createRemoteJWKSet(new URL(`${clientUrl}/api/auth/jwks`));
   }
@@ -40,7 +43,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
-    const { payload } = await jwtVerify(token, getJwks());
+    const { jwtVerify } = await import("jose");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { payload } = await jwtVerify(token, (await getJwks()) as any);
     req.user = {
       id: String(payload.sub || ""),
       name: String(payload.name || ""),
