@@ -30,14 +30,32 @@ export function newId(): string {
   return new ObjectId().toHexString();
 }
 
+// Collections we already tried to seed in this server instance,
+// so we do not check again on every request.
+const seedTried = new Set<string>();
+
 export async function getAll<T>(collection: string): Promise<T[]> {
   const db = await getDb();
   if (!db) return structuredClone(memory[collection] || []) as T[];
   const docs = await db.collection(collection).find({}).toArray();
-  // If the database is connected but empty, fall back to seed data
-  // so the public pages never look blank before seeding.
-  if (docs.length === 0 && memory[collection]?.length) {
-    return structuredClone(memory[collection]) as T[];
+  // First run with a real database: if a collection is still empty,
+  // copy the demo seed data into MongoDB once, so products, orders
+  // and dashboard stats are real saved data, not just memory.
+  if (docs.length === 0 && memory[collection]?.length && !seedTried.has(collection)) {
+    seedTried.add(collection);
+    try {
+      await db
+        .collection(collection)
+        .insertMany(structuredClone(memory[collection]) as Doc[], { ordered: false });
+      console.log(`Seeded empty collection: ${collection}`);
+      return (await db.collection(collection).find({}).toArray()) as T[];
+    } catch {
+      // Another instance may have seeded at the same time.
+      // Duplicate ids are fine; just read what is there now.
+      const again = await db.collection(collection).find({}).toArray();
+      if (again.length) return again as T[];
+      return structuredClone(memory[collection]) as T[];
+    }
   }
   return docs as T[];
 }
