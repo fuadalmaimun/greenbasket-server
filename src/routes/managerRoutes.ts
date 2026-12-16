@@ -10,6 +10,8 @@ router.use(requireAuth, requireRole("store-manager", "admin"));
 
 // Which store does this manager own? (from the JWT token)
 function myStoreId(req: any): string {
+  // The demo manager owns the seeded GreenFarm Store
+  if (req.user.email === "manager@greenbasket.com") return "store-greenfarm";
   return req.user.storeId || `store-${String(req.user.email).split("@")[0].replace(/[^a-z0-9]/g, "-")}`;
 }
 
