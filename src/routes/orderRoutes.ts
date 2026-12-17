@@ -85,8 +85,17 @@ router.post("/orders", async (req, res) => {
     return res.status(201).json({ order, checkoutUrl: null });
   }
 
-  // Stripe payment
-  const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+  // Stripe payment. Send the user back to the domain they came from
+  // (short or programing-hero1) when it is one of our own domains.
+  const origin = req.headers.origin || "";
+  const ownDomains = [
+    "https://greenbasket-client.vercel.app",
+    "https://greenbasket-client-programing-hero1.vercel.app",
+    "http://localhost:3000",
+  ];
+  const clientUrl = ownDomains.includes(origin)
+    ? origin
+    : process.env.CLIENT_URL || "http://localhost:3000";
   if (!process.env.STRIPE_SECRET_KEY) {
     // No Stripe key yet (local demo): send the user to the success
     // page and mark the transaction as a demo payment.
