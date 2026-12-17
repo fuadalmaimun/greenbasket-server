@@ -18,11 +18,21 @@ dotenv.config();
 
 const app = express();
 
-// Allow the client website to call this API
-const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+// Allow the client website to call this API.
+// The site is reachable on two production domains, so both are
+// allowed. CLIENT_URL / CLIENT_URLS (comma separated) can add more.
+const allowedOrigins = [
+  "https://greenbasket-client.vercel.app",
+  "https://greenbasket-client-programing-hero1.vercel.app",
+  "http://localhost:3000",
+  ...(process.env.CLIENT_URL ? [process.env.CLIENT_URL] : []),
+  ...(process.env.CLIENT_URLS
+    ? process.env.CLIENT_URLS.split(",").map((url) => url.trim()).filter(Boolean)
+    : []),
+];
 app.use(
   cors({
-    origin: [clientUrl, "http://localhost:3000"],
+    origin: [...new Set(allowedOrigins)],
     credentials: true,
   })
 );
