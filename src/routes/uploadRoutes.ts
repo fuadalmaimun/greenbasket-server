@@ -17,7 +17,7 @@ function validateImage(image: string, maxMb: number): string {
 }
 
 async function uploadToImgbb(image: string) {
-  const apiKey = process.env.IMGBB_API_KEY;
+  const apiKey = process.env.IMGBB_API_KEY?.trim();
   if (!apiKey) {
     // Demo mode: return the image itself so the form still works.
     return { url: image, demo: true };
