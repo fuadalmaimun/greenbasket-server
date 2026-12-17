@@ -44,9 +44,11 @@ app.get("/", (_req, res) => {
 
 app.use("/api", publicRoutes);
 app.use("/api", aiRoutes);
+// Upload before customer/order: those routers require login for
+// every path, which would also block the public register upload.
+app.use("/api", uploadRoutes);
 app.use("/api", customerRoutes);
 app.use("/api", orderRoutes);
-app.use("/api", uploadRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/manager", managerRoutes);
 
