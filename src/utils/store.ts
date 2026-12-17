@@ -163,14 +163,25 @@ export async function getAllUsers(): Promise<User[]> {
   return [...byEmail.values()];
 }
 
+// Case-insensitive exact email match for MongoDB queries
+function emailQuery(email: string) {
+  const safe = email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return { email: { $regex: `^${safe}$`, $options: "i" } };
+}
+
 export async function updateUserByEmail(email: string, changes: Doc): Promise<boolean> {
   const db = await getDb();
   let done = false;
   if (db) {
-    const result = await db
-      .collection("user")
-      .updateOne({ email }, { $set: changes });
-    done = result.matchedCount > 0;
+    // Real registered users (Better Auth) AND seed/demo users (appUsers).
+    // Seed users like the pending store manager only exist in appUsers,
+    // so both collections must be updated or Approve appears to do nothing.
+    for (const collection of ["user", "appUsers"]) {
+      const result = await db
+        .collection(collection)
+        .updateOne(emailQuery(email), { $set: changes });
+      if (result.matchedCount > 0) done = true;
+    }
   }
   const found = (memory.appUsers || []).find(
     (u) => String(u.email).toLowerCase() === email.toLowerCase()
@@ -186,8 +197,10 @@ export async function deleteUserByEmail(email: string): Promise<boolean> {
   const db = await getDb();
   let done = false;
   if (db) {
-    const result = await db.collection("user").deleteOne({ email });
-    done = result.deletedCount > 0;
+    for (const collection of ["user", "appUsers"]) {
+      const result = await db.collection(collection).deleteOne(emailQuery(email));
+      if (result.deletedCount > 0) done = true;
+    }
   }
   const list = memory.appUsers || [];
   const index = list.findIndex(

@@ -52,18 +52,29 @@ router.patch("/users/:email", async (req, res) => {
   if (status) changes.status = status;
   // Approving a store manager also creates their store record
   const users = await getAllUsers();
-  const user = users.find((u) => u.email === req.params.email);
-  if (user && status === "active" && user.role === "store-manager" && !user.storeId) {
-    const storeId = `store-${user.email.split("@")[0].replace(/[^a-z0-9]/g, "-")}`;
+  const user = users.find(
+    (u) => u.email.toLowerCase() === req.params.email.toLowerCase()
+  );
+  if (!user) return res.status(404).json({ message: "User not found" });
+  // Never deactivate or demote an admin account by mistake
+  if (user.role === "admin" && (status && status !== "active" || role && role !== "admin")) {
+    return res.status(400).json({ message: "Admin account cannot be deactivated or demoted" });
+  }
+  if (status === "active" && user.role === "store-manager" && !user.storeId) {
+    const storeId = `store-${user.email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "-")}`;
     changes.storeId = storeId;
-    await insert("stores", {
-      _id: storeId,
-      name: user.storeName || `${user.name}'s Store`,
-      slug: storeId,
-      ownerEmail: user.email,
-      rating: 5,
-      createdAt: new Date().toISOString(),
-    } as Store);
+    // Create the store only once (approving twice must not crash)
+    const stores = await getAll<Store>("stores");
+    if (!stores.some((s) => s._id === storeId)) {
+      await insert("stores", {
+        _id: storeId,
+        name: user.storeName || `${user.name}'s Store`,
+        slug: storeId,
+        ownerEmail: user.email,
+        rating: 5,
+        createdAt: new Date().toISOString(),
+      } as Store);
+    }
   }
   const done = await updateUserByEmail(req.params.email, changes);
   if (!done) return res.status(404).json({ message: "User not found" });
@@ -71,6 +82,13 @@ router.patch("/users/:email", async (req, res) => {
 });
 
 router.delete("/users/:email", async (req, res) => {
+  const users = await getAllUsers();
+  const user = users.find(
+    (u) => u.email.toLowerCase() === req.params.email.toLowerCase()
+  );
+  if (user?.role === "admin") {
+    return res.status(400).json({ message: "Admin account cannot be deleted" });
+  }
   const done = await deleteUserByEmail(req.params.email);
   if (!done) return res.status(404).json({ message: "User not found" });
   return res.json({ message: "User deleted" });
@@ -144,10 +162,25 @@ router.post("/coupons", async (req, res) => {
     expiresAt: expiresAt || "2027-12-31T00:00:00.000Z",
     usageLimit: Number(usageLimit || 100),
     usedCount: 0,
+    active: true,
     createdAt: new Date().toISOString(),
   };
   await insert("coupons", coupon);
   return res.status(201).json(coupon);
+});
+
+// Cancel / reactivate a coupon. Cancelled coupons fail at checkout.
+router.patch("/coupons/:id", async (req, res) => {
+  const active = req.body.active !== false;
+  const done = await updateById("coupons", req.params.id, { active });
+  if (!done) return res.status(404).json({ message: "Coupon not found" });
+  return res.json({ message: active ? "Coupon activated" : "Coupon cancelled" });
+});
+
+router.delete("/coupons/:id", async (req, res) => {
+  const done = await deleteById("coupons", req.params.id);
+  if (!done) return res.status(404).json({ message: "Coupon not found" });
+  return res.json({ message: "Coupon deleted" });
 });
 
 export default router;

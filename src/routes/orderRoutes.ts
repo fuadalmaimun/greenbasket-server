@@ -48,10 +48,15 @@ router.post("/orders", async (req, res) => {
     const coupon = (await getAll<Coupon>("coupons")).find(
       (c) => c.code === String(couponCode).toUpperCase()
     );
-    if (coupon && new Date(coupon.expiresAt) > new Date()) {
-      discount = round((subtotal * coupon.discountPercent) / 100);
-      await updateById("coupons", coupon._id, { usedCount: coupon.usedCount + 1 });
-    }
+    if (!coupon) return res.status(400).json({ message: "Coupon not found" });
+    if (coupon.active === false)
+      return res.status(400).json({ message: "This coupon has been cancelled" });
+    if (new Date(coupon.expiresAt) <= new Date())
+      return res.status(400).json({ message: "Coupon has expired" });
+    if (coupon.usedCount >= coupon.usageLimit)
+      return res.status(400).json({ message: "Coupon usage limit reached" });
+    discount = round((subtotal * coupon.discountPercent) / 100);
+    await updateById("coupons", coupon._id, { usedCount: coupon.usedCount + 1 });
   }
 
   const total = round(subtotal + deliveryCharge - discount);
@@ -200,7 +205,7 @@ router.get("/payments/my", async (req, res) => {
 router.post("/products/:id/reviews", async (req, res) => {
   const { rating, comment } = req.body;
   const myOrders = (await getAll<Order>("orders")).filter(
-    (o) => o.customerEmail === req.user!.email
+    (o) => o.customerEmail.toLowerCase() === req.user!.email.toLowerCase()
   );
   const bought = myOrders.some((o) =>
     o.items.some((i) => i.productId === req.params.id)

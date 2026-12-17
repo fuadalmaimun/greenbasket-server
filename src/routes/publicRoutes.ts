@@ -78,6 +78,8 @@ router.post("/coupons/validate", async (req, res) => {
   const code = String(req.body.code || "").toUpperCase();
   const coupon = (await getAll<Coupon>("coupons")).find((c) => c.code === code);
   if (!coupon) return res.status(404).json({ message: "Coupon not found" });
+  if (coupon.active === false)
+    return res.status(400).json({ message: "This coupon has been cancelled" });
   if (new Date(coupon.expiresAt) < new Date())
     return res.status(400).json({ message: "Coupon has expired" });
   if (coupon.usedCount >= coupon.usageLimit)

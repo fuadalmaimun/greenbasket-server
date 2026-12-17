@@ -127,6 +127,7 @@ export interface Coupon {
   expiresAt: string;
   usageLimit: number;
   usedCount: number;
+  active?: boolean; // false = cancelled by admin, cannot be used
   createdAt: string;
 }
 
