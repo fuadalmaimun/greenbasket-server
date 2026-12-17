@@ -23,11 +23,12 @@ async function uploadToImgbb(image: string) {
     return { url: image, demo: true };
   }
   const base64 = image.includes(",") ? image.split(",")[1] : image;
-  const form = new URLSearchParams();
+  const form = new FormData();
   form.append("image", base64);
   const response = await fetch(`https://api.imgbb.com/1/upload?key=${apiKey}`, {
     method: "POST",
     body: form,
+    signal: AbortSignal.timeout(30000),
   });
   const data: any = await response.json();
   if (!data?.data?.url) {
