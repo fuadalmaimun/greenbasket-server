@@ -145,6 +145,7 @@ async function saveTransaction(order: Order, transactionId: string) {
     createdAt: new Date().toISOString(),
   };
   await insert("transactions", transaction);
+  return transaction;
 }
 
 // Called from the /success page after Stripe redirects back.
@@ -154,21 +155,32 @@ router.post("/payments/confirm", async (req, res) => {
   const orders = await getAll<Order>("orders");
   const order = orders.find((o) => o.orderNumber === orderNumber);
   if (!order) return res.status(404).json({ message: "Order not found" });
-  if (order.paymentStatus === "Paid") return res.json({ order });
 
-  if (process.env.STRIPE_SECRET_KEY && sessionId) {
+  // Already paid: send back the saved transaction for the success page.
+  if (order.paymentStatus === "Paid") {
+    const transactions = await getAll<Transaction>("transactions");
+    const transaction = transactions.find((t) => t.orderNumber === order.orderNumber) || null;
+    return res.json({ order, transaction });
+  }
+
+  // COD order: no online payment happened, so it stays Unpaid
+  // (customer pays cash on delivery). Just return the order details.
+  if (!sessionId) return res.json({ order, transaction: null });
+
+  let transaction: Transaction;
+  if (process.env.STRIPE_SECRET_KEY) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     if (session.payment_status !== "paid") {
       return res.status(400).json({ message: "Payment is not completed yet" });
     }
-    await saveTransaction(order, String(session.payment_intent || session.id));
+    transaction = await saveTransaction(order, String(session.payment_intent || session.id));
   } else {
-    await saveTransaction(order, `txn_demo_${Date.now()}`);
+    transaction = await saveTransaction(order, `txn_demo_${Date.now()}`);
   }
 
   await updateById("orders", order._id, { paymentStatus: "Paid", orderStatus: "confirm" });
-  return res.json({ order: { ...order, paymentStatus: "Paid", orderStatus: "confirm" } });
+  return res.json({ order: { ...order, paymentStatus: "Paid", orderStatus: "confirm" }, transaction });
 });
 
 // My orders (customer dashboard)

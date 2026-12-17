@@ -9,7 +9,7 @@ Backend API for **GreenBasket – Smart Grocery Marketplace & Delivery System**
 
 - Client repository: https://github.com/fuadalmaimun/greenbasket-client
 - Server repository: https://github.com/fuadalmaimun/greenbasket-server
-- Live client: https://greenbasket-client-programing-hero1.vercel.app
+- Live client: https://greenbasket-client.vercel.app
 - Live server: https://greenbasket-server-programing-hero1.vercel.app
 
 ## Demo Accounts
