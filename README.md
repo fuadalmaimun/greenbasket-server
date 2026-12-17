@@ -17,8 +17,8 @@ Backend API for **GreenBasket – Smart Grocery Marketplace & Delivery System**
 Demo users are created from the client app (see the client README for the
 script and passwords):
 
-- Admin: admin@greenbasket.com
-- Store Manager: manager@greenbasket.com (starts pending, Admin approves)
+- Admin: fuadmaymun0@gmail.com
+- Store Manager: manager@gmail.com (approved and active, store: Shopno store)
 - Customer: customer@greenbasket.com
 
 ## Purpose
