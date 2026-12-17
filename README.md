@@ -70,7 +70,7 @@ See `.env.example`. Names only — never commit real values:
 - `PORT`, `CLIENT_URL`
 - `MONGODB_URI` — MongoDB Atlas connection string
 - `STRIPE_SECRET_KEY` — Stripe test secret key
-- `GEMINI_API_KEY`, `GEMINI_MODEL` — Google AI Studio
+- `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) — Google AI Studio
 - `IMGBB_API_KEY` — ImgBB
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `MANAGER_EMAIL`, `MANAGER_PASSWORD`, `CUSTOMER_EMAIL`, `CUSTOMER_PASSWORD` — demo account notes for seeding/submission
 
