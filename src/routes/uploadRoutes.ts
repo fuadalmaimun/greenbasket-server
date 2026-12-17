@@ -30,7 +30,10 @@ async function uploadToImgbb(image: string) {
     body: form,
   });
   const data: any = await response.json();
-  if (!data?.data?.url) throw new Error("ImgBB upload failed");
+  if (!data?.data?.url) {
+    const reason = data?.error?.message || data?.status_txt || `HTTP ${response.status}`;
+    throw new Error(`ImgBB upload failed: ${reason}`);
+  }
   return { url: data.data.url, demo: false };
 }
 
