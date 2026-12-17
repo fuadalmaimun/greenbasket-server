@@ -87,6 +87,8 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   deliveryCharge: number;
+  deliveryArea?: string;
+  deliveryChargeBdt?: number;
   discount: number;
   total: number;
   paymentMethod: "COD" | "Stripe";

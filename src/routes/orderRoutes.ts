@@ -12,7 +12,7 @@ router.use(requireAuth);
 // Place a new order. Body: { name, phone, address, paymentMethod,
 //                            items: [{productId, quantity}], couponCode }
 router.post("/orders", async (req, res) => {
-  const { name, phone, address, paymentMethod, items, couponCode } = req.body;
+  const { name, phone, address, paymentMethod, items, couponCode, deliveryArea } = req.body;
   if (!name || !phone || !address || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ message: "Name, phone, address and cart items are required" });
   }
@@ -41,7 +41,11 @@ router.post("/orders", async (req, res) => {
   }
 
   const subtotal = round(orderItems.reduce((s, i) => s + i.price * i.quantity, 0));
-  const deliveryCharge = subtotal >= 30 ? 0 : 1.99;
+  // Delivery charge is decided here on the server, never from the client:
+  // Inside Dhaka ৳60, Outside Dhaka ৳130. Prices are USD, converted at ৳120 = $1.
+  const area = deliveryArea === "outside-dhaka" ? "outside-dhaka" : "inside-dhaka";
+  const deliveryChargeBdt = area === "outside-dhaka" ? 130 : 60;
+  const deliveryCharge = round(deliveryChargeBdt / 120);
 
   let discount = 0;
   if (couponCode) {
@@ -69,7 +73,7 @@ router.post("/orders", async (req, res) => {
     customerEmail: req.user!.email,
     phone, address,
     items: orderItems,
-    subtotal, deliveryCharge, discount, total,
+    subtotal, deliveryCharge, deliveryArea: area, deliveryChargeBdt, discount, total,
     paymentMethod: paymentMethod === "Stripe" ? "Stripe" : "COD",
     paymentStatus: "Unpaid",
     orderStatus: "pending",
@@ -115,14 +119,27 @@ router.post("/orders", async (req, res) => {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
-    line_items: orderItems.map((i) => ({
-      price_data: {
-        currency: "usd",
-        product_data: { name: i.name },
-        unit_amount: Math.round(i.price * 100),
+    line_items: [
+      ...orderItems.map((i) => ({
+        price_data: {
+          currency: "usd",
+          product_data: { name: i.name },
+          unit_amount: Math.round(i.price * 100),
+        },
+        quantity: i.quantity,
+      })),
+      {
+        price_data: {
+          currency: "usd",
+          product_data: { name: `Delivery Charge (${area === "outside-dhaka" ? "Outside Dhaka" : "Inside Dhaka"} ৳${deliveryChargeBdt})` },
+          unit_amount: Math.round(deliveryCharge * 100),
+        },
+        quantity: 1,
       },
-      quantity: i.quantity,
-    })),
+    ],
+    ...(discount > 0
+      ? { discounts: [{ coupon: (await stripe.coupons.create({ amount_off: Math.round(discount * 100), currency: "usd", duration: "once" })).id }] }
+      : {}),
     success_url: `${clientUrl}/success?order=${order.orderNumber}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${clientUrl}/cancel?order=${order.orderNumber}`,
     metadata: { orderId: order._id, orderNumber: order.orderNumber },
