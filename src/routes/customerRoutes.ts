@@ -10,7 +10,7 @@ router.use(requireAuth);
 // Who am I? (from the JWT token + saved profile fields)
 router.get("/me", async (req, res) => {
   const users = await getAllUsers();
-  const saved = users.find((u) => u.email === req.user!.email);
+  const saved = users.find((u) => u.email.toLowerCase() === req.user!.email.toLowerCase());
   res.json({
     id: req.user!.id,
     name: saved?.name || req.user!.name,
@@ -33,7 +33,8 @@ router.patch("/me", async (req, res) => {
   if (phone !== undefined) changes.phone = phone;
   if (address !== undefined) changes.address = address;
   if (image) changes.image = image;
-  if (storeName) changes.storeName = storeName;
+  // Only the store manager account owns a store name
+  if (storeName && req.user!.role === "store-manager") changes.storeName = storeName;
   await updateUserByEmail(req.user!.email, changes);
   res.json({ message: "Profile updated" });
 });
