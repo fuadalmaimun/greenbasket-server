@@ -22,7 +22,7 @@ export async function getDb(): Promise<Db | null> {
   try {
     const client = new MongoClient(uri);
     await client.connect();
-    cachedDb = client.db("greenbasket"); // always our own database, whatever the URI says
+    cachedDb = client.db(process.env.MONGODB_DB || "greenbasket");
     console.log("Connected to MongoDB");
     return cachedDb;
   } catch (error) {
