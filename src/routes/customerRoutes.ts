@@ -32,7 +32,7 @@ router.patch("/me", async (req, res) => {
   if (name) changes.name = name;
   if (phone !== undefined) changes.phone = phone;
   if (address !== undefined) changes.address = address;
-  if (image) changes.image = image;
+  if (image !== undefined) changes.image = image; // empty string removes the photo
   // Only the store manager account owns a store name
   if (storeName && req.user!.role === "store-manager") changes.storeName = storeName;
   await updateUserByEmail(req.user!.email, changes);
